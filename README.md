@@ -112,5 +112,3 @@ resultados/
 - `informe/Informe_ECC_Variante_B_3pag.pdf`: informe académico de **tres páginas**, con metodología, resultados y análisis.
 - Este repositorio, incluido su `README.md` y código reproducible.
 - `docs/Colab_exportado_original.pdf`: exportación de diez páginas que sirvió de fuente para reconstruir los archivos ejecutables. **No sustituye** el informe de tres páginas.
-
-**Procedencia:** el script y el notebook fueron reconstruidos a partir de la exportación PDF suministrada; si existe el `.ipynb` original, conviene conservarlo también como material fuente al publicar el repositorio.
