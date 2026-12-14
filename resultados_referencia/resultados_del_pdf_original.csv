@@ -1,0 +1,4 @@
+bits,n,saltos_de_floyd_mediana,tiempo_mediano_segundos,secretos_recuperados
+24,4194863,8469,0.0410,5
+32,1073779981,61146,0.3812,5
+40,274877373707,1883295,8.4721,5

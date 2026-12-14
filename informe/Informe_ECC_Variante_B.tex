@@ -1,0 +1,150 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Sans}
+\setsansfont{Latin Modern Sans}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array,microtype}
+\usepackage[margin=20mm,top=20mm,bottom=18mm]{geometry}
+\usepackage{graphicx,xcolor,tikz,fancyhdr,enumitem,hyperref}
+\definecolor{navy}{HTML}{173D58}
+\definecolor{teal}{HTML}{116A80}
+\definecolor{muted}{HTML}{52677A}
+\definecolor{soft}{HTML}{EEF4F7}
+\definecolor{linecol}{HTML}{CEDBE1}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal,
+  pdftitle={Seguridad de curvas elípticas pequeñas - Variante B},
+  pdfauthor={Sergio Mario Morales Martinez; Christian Bustos Betancur}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.24}
+\setlist[itemize]{topsep=3pt,itemsep=3pt,leftmargin=16pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{muted}{ECC · Variante B}}
+\fancyhead[R]{\small\textcolor{muted}{Informe de resultados}}
+\fancyfoot[L]{\footnotesize\textcolor{muted}{Curvas pequeñas · ECDLP · Pollard rho}}
+\fancyfoot[R]{\footnotesize\textcolor{muted}{\thepage\ / 3}}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0pt}
+\newcommand{\sectionlabel}[1]{\vspace{7pt}{\large\bfseries\color{navy}#1}\par\vspace{2pt}}
+\newcommand{\smallbox}[1]{\vspace{3pt}\colorbox{soft}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\vspace{5pt}#1\vspace{5pt}}}\vspace{3pt}}
+\begin{document}
+\thispagestyle{fancy}
+\vspace*{1mm}
+{\fontsize{21}{25}\selectfont\bfseries\color{navy}Seguridad de curvas elípticas pequeñas}\par
+\vspace{3pt}{\large\color{teal}Variante B · Ataque al ECDLP con Pollard rho}\par
+\vspace{11pt}
+{\footnotesize\bfseries\color{muted}AUTORES}\par
+\vspace{2pt}
+{\normalsize\color{navy}Sergio Mario Morales Martinez\hspace{1.2em}{\color{teal}·}\hspace{1.2em}Christian Bustos Betancur}\par
+\vspace{10pt}\rule{\linewidth}{1.2pt}\par
+
+\sectionlabel{1. Objetivo}
+Evaluar experimentalmente cómo influye el tamaño de un subgrupo de curva elíptica en la dificultad de recuperar un escalar secreto. Se consideran curvas sobre campos primos de \textbf{24, 32 y 40 bits} y se resuelve el problema del logaritmo discreto elíptico (ECDLP): dados el generador $P$ y el punto público $Q=kP$, recuperar $k$. Las curvas son \textbf{deliberadamente inseguras}; se usan solo para ilustración académica.
+
+\sectionlabel{2. Preparación de las curvas}
+Para cada tamaño se define $E/\mathbb F_p: y^2\equiv x^3+ax+b\pmod p$. PARI/GP calcula el número de puntos $N=\#E(\mathbb F_p)$ y el programa selecciona curvas no singulares con $N=2n$, donde $n$ es primo. Se selecciona un punto $P$ de orden $n$, de modo que $\langle P\rangle$ es el subgrupo atacado; su cofactor es $h=N/n=2$.
+
+\begin{table}[h!]
+\centering\small
+\caption{Parámetros utilizados (obtenidos en el Colab del equipo).}
+\vspace{7pt}
+\begin{tabular}{@{}r r r r r@{}}
+\toprule
+Bits de $p$ & Primo $p$ & Puntos totales $N$ & Orden primo $n$ & $h$ \\
+\midrule
+24 & 8\,390\,663 & 8\,389\,726 & 4\,194\,863 & 2 \\
+32 & 2\,147\,485\,687 & 2\,147\,559\,962 & 1\,073\,779\,981 & 2 \\
+40 & 549\,755\,815\,993 & 549\,754\,747\,414 & 274\,877\,373\,707 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La búsqueda de $p,a,b$ es determinista. Para elegir $P$ se utiliza un procedimiento pseudoaleatorio con semilla fija, seguido de verificaciones de pertenencia a la curva y de orden. También se comprueba la cota de Hasse:
+\[
+  |N-(p+1)|\le 2\sqrt p.
+\]
+\smallbox{\textbf{Criterio de seguridad relevante.} En este experimento, la dificultad del ataque se relaciona con el orden primo $n$ del subgrupo generado por $P$, no solamente con el valor de $p$.}
+
+\sectionlabel{3. Herramientas}
+Se utiliza \textbf{PARI/GP} para construir y validar las curvas, y una implementación de \textbf{Pollard rho en Python} para el ataque. No se utiliza una función automática de logaritmo discreto para recuperar $k$. Las semillas y comandos necesarios constan en el repositorio adjunto.
+
+\newpage
+{\fontsize{18}{22}\selectfont\bfseries\color{navy}Método de recuperación del escalar}\par
+\vspace{3pt}\rule{\linewidth}{1pt}\par
+
+\sectionlabel{4. Pollard rho sobre el subgrupo}
+Se crea un secreto de prueba $k\in\{1,\ldots,n-1\}$ y se calcula el punto público $Q=kP$. El atacante recibe \emph{únicamente} $P$, $Q$ y $n$. El algoritmo busca una colisión entre dos representaciones del mismo punto de la curva.
+
+\smallbox{\textbf{Estado del recorrido:}\quad $R_i=\alpha_iP+\beta_iQ$.\\[3pt]
+\textbf{Ocho saltos fijos por intento:}\quad $\Delta_j=u_jP+v_jQ,\qquad j\in\{0,\ldots,7\}$.}
+
+Los coeficientes iniciales $\alpha_0,\beta_0$ y los de cada salto $u_j,v_j$ se eligen pseudoaleatoriamente. Después, el recorrido es determinista: desde $R_i$, se selecciona $j=x(R_i)\bmod 8$ y se actualiza
+\[
+R_{i+1}=R_i+\Delta_j,\qquad
+\alpha_{i+1}\equiv\alpha_i+u_j\pmod n,\qquad
+\beta_{i+1}\equiv\beta_i+v_j\pmod n.
+\]
+
+\sectionlabel{5. Detección de ciclos y recuperación}
+Como el subgrupo es finito, repetir una regla determinista de transición genera eventualmente un ciclo. El método de \textbf{Floyd} mantiene una \emph{tortuga} (un salto por ronda) y una \emph{liebre} (dos saltos) para detectar coincidencias con memoria auxiliar constante, sin guardar una tabla de todos los puntos.
+
+Al encontrar el mismo punto con dos pares de coeficientes, se tiene
+\[
+\alpha_1P+\beta_1Q=\alpha_2P+\beta_2Q.
+\]
+Al sustituir $Q=kP$ y utilizar que $P$ tiene orden primo $n$:
+\[
+\boxed{\ k\equiv(\alpha_2-\alpha_1)(\beta_1-\beta_2)^{-1}\pmod n\ }.
+\]
+El inverso existe si $\beta_1-\beta_2\not\equiv0\pmod n$. Una colisión no útil provoca un nuevo intento con otros valores pseudoaleatorios. Toda clave candidata se verifica comprobando $Q=kP$.
+
+\sectionlabel{6. Comprobación numérica}
+En la curva de 24 bits se establece $k=1337$ únicamente como \textbf{valor de control}; el ataque no lo recibe. Con la semilla de demostración, Floyd detectó la colisión tras \textbf{2\,189 rondas} y se obtuvo
+\[
+1\,010\,384\,k\equiv137\,522\pmod{4\,194\,863},
+\qquad\Longrightarrow\qquad \boxed{k=1337}.
+\]
+La solución coincide con el secreto de control y satisface $Q=kP$. El algoritmo incorpora verificaciones adicionales con PARI/GP para los experimentos repetidos.
+
+\smallbox{\textbf{Costo esperado.} Bajo el modelo heurístico de recorrido pseudoaleatorio, Pollard rho necesita trabajo de orden $O(\sqrt n)$ y, con Floyd, memoria auxiliar $O(1)$. Esto contrasta con Baby-step Giant-step, que también requiere $O(\sqrt n)$ operaciones pero almacena aproximadamente $O(\sqrt n)$ puntos.}
+
+\newpage
+{\fontsize{18}{22}\selectfont\bfseries\color{navy}Resultados, análisis y conclusiones}\par
+\vspace{3pt}\rule{\linewidth}{1pt}\par
+
+\sectionlabel{7. Protocolo y resultados}
+Se realizaron \textbf{cinco ataques por tamaño} (15 en total), con secretos y semillas distintos. El tiempo de cada ataque se midió sin incluir la generación de curvas ni la verificación posterior. Se informa la \textbf{mediana}, menos sensible a ejecuciones excepcionalmente lentas.
+
+\begin{table}[h!]
+\centering\small
+\caption{Resultados registrados en la exportación original del Colab.}
+\vspace{7pt}
+\begin{tabular}{@{}r r r r@{}}
+\toprule
+Bits de $p$ & Saltos de Floyd (mediana) & Tiempo (mediana) & Éxitos \\
+\midrule
+24 & 8\,469 & 0,0410 s & 5/5 \\
+32 & 61\,146 & 0,3812 s & 5/5 \\
+40 & 1\,883\,295 & 8,4721 s & 5/5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{center}
+\vspace{-3pt}
+\includegraphics[width=.80\linewidth]{grafica_mediana_referencia.png}
+\vspace{-8pt}
+\end{center}
+
+\sectionlabel{8. Interpretación}
+Al aumentar ocho bits, $n$ crece aproximadamente $256$ veces; por tanto, el modelo $O(\sqrt n)$ predice cerca de \textbf{16 veces más trabajo esperado}. Los factores observados no son exactamente 16: de 24 a 32 bits, los saltos aumentaron $7,22\times$ y el tiempo $9,30\times$; de 32 a 40 bits, $30,80\times$ y $22,22\times$, respectivamente.
+
+Esta variación es compatible con el carácter probabilístico de los recorridos y con la variabilidad del tiempo de ejecución. \textbf{Cinco ensayos por tamaño son suficientes para una demostración, no para estimar con precisión una ley experimental de tiempos.} Los valores de la tabla corresponden a la ejecución documentada en el PDF original; reproducir el programa puede producir tiempos diferentes.
+
+\sectionlabel{9. Conclusión y reproducción}
+El ataque recuperó \textbf{15 de 15 secretos} para las curvas pequeñas y mostró un incremento acusado del trabajo al crecer el subgrupo. Estos resultados ilustran por qué un orden primo $n$ grande es esencial para resistir ataques genéricos al ECDLP. No se extrapolan estos tiempos directamente a curvas criptográficas reales.
+
+El repositorio adjunto contiene \texttt{README.md}, \texttt{requirements.txt}, un script de instalación para Ubuntu/Debian, una versión ejecutable en Python y un notebook para Google Colab. Incluye las semillas, los resultados originales de referencia y los comandos para repetir las mediciones.
+
+\end{document}
